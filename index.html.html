@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agendamento Online | Fluxo Tech</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Segoe UI', Roboto, sans-serif; }
+        :root {
+            --primaria: #1a237e;
+            --secundaria: #283593;
+            --destaque: #ffc107;
+            --fundo: #f8f9fa;
+            --texto: #212121;
+            --sucesso: #2e7d32;
+            --erro: #c62828;
+        }
+        body { background: var(--fundo); color: var(--texto); padding: 20px; max-width: 950px; margin: 0 auto; }
+        
+        header { position: relative; border-radius: 16px; overflow: hidden; margin-bottom: 25px; box-shadow: 0 6px 16px rgba(0,0,0,0.15); }
+        .imagem-cabecalho { width: 100%; height: 220px; object-fit: cover; display: block; }
+        .sobreposicao { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(to bottom, rgba(26,35,126,0.7), rgba(26,35,126,0.9)); display: flex; flex-direction: column; justify-content: center; align-items: center; color: white; text-align: center; padding: 20px; }
+        .sobreposicao h1 { font-size: 2.2rem; margin-bottom: 8px; }
+        .sobreposicao p { font-size: 1.15rem; opacity: 0.95; }
+
+        .secao { background: white; padding: 28px; border-radius: 14px; margin-bottom: 22px; box-shadow: 0 3px 10px rgba(0,0,0,0.08); }
+        .secao h2 { color: var(--primaria); font-size: 1.5rem; margin-bottom: 20px; border-left: 5px solid var(--destaque); padding-left: 12px; }
+
+        .linha { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 18px; }
+        label { display: block; font-weight: 600; margin-bottom: 8px; color: #444; font-size: 1rem; }
+        input, button { width: 100%; padding: 14px; border: 1px solid #ddd; border-radius: 10px; font-size: 1rem; transition: all 0.3s ease; }
+        input:focus { outline: none; border-color: var(--primaria); box-shadow: 0 0 0 4px rgba(26,35,126,0.12); }
+
+        .servicos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        .servico-item { padding: 16px; border: 2px solid #e0e0e0; border-radius: 10px; cursor: pointer; transition: all 0.3s ease; background: #fafafa; }
+        .servico-item.selecionado { border-color: var(--primaria); background: rgba(26,35,126,0.05); box-shadow: 0 2px 8px rgba(26,35,126,0.15); }
+        .servico-item h4 { margin-bottom: 6px; font-size: 1.1rem; color: var(--primaria); }
+        .servico-item p { font-size: 0.9rem; color: #666; margin-bottom: 8px; }
+        .preco { font-weight: bold; color: var(--secundaria); font-size: 1.05rem; }
+
+        .total-valor { padding: 15px; background: rgba(255,193,7,0.1); border-radius: 10px; text-align: right; font-size: 1.2rem; font-weight: bold; color: var(--secundaria); margin-top: 10px; }
+
+        .horarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 12px; margin-top: 12px; }
+        .btn-horario { padding: 12px; border: 1px solid #ddd; border-radius: 8px; background: white; cursor: pointer; transition: all 0.3s ease; font-weight: 500; }
+        .btn-horario.disponivel:hover, .btn-horario.selecionado { background: var(--primaria); color: white; border-color: var(--primaria); transform: translateY(-2px); }
+        .btn-horario.indisponivel { background: #f5f5f5; color: #aaa; cursor: not-allowed; }
+
+        .aviso-app { background: rgba(26,35,126,0.08); padding: 15px; border-radius: 10px; text-align: center; margin-bottom: 20px; border-left: 4px solid var(--primaria); }
+        .aviso-app strong { color: var(--primaria); }
+        .aviso-fechado { background: rgba(198,40,40,0.1); border-left: 4px solid var(--erro); padding: 15px; border-radius: 10px; text-align: center; margin-bottom: 20px; display: none; }
+
+        .btn-finalizar { background: var(--sucesso); color: white; font-weight: bold; border: none; padding: 16px; font-size: 1.15rem; margin-top: 15px; box-shadow: 0 4px 10px rgba(46,125,50,0.2); }
+        .btn-finalizar:disabled { background: #9e9e9e; cursor: not-allowed; }
+        .btn-finalizar:hover { background: #1b5e20; transform: translateY(-2px); }
+        .aviso { text-align: center; padding: 18px; border-radius: 10px; margin-top: 18px; display: none; font-weight: 500; }
+        .aviso.sucesso { background: rgba(46,125,50,0.1); color: var(--sucesso); border: 1px solid var(--sucesso); }
+        .aviso.erro { background: rgba(198,40,40,0.1); color: var(--erro); border: 1px solid var(--erro); }
+
+        @media (max-width: 600px) {
+            .sobreposicao h1 { font-size: 1.8rem; }
+            .imagem-cabecalho { height: 180px; }
+            .secao { padding: 20px; }
+            .servicos-grid { grid-template-columns: 1fr; }
+            .horarios { grid-template-columns: repeat(3,1fr); }
+        }
+    </style>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
+</head>
+<body>
+
+<header>
+    <img src="https://images.unsplash.com/photo-1560066984-138dadb4c035?ixlib=rb-4.0.3&auto=format&fit=crop&w=1200&q=80" 
+         alt="Salão de Beleza Profissional" class="imagem-cabecalho">
+    <div class="sobreposicao">
+        <h1>✨ SALÃO DA MARIA</h1>
+        <p>Agendamento Online — Qualidade e Conforto</p>
+    </div>
+</header>
+
+<div class="aviso-app">
+    💡 <strong>Para usar como aplicativo:</strong> Acesse no celular, clique nos 3 pontos ⋮ → <strong>Adicionar à tela inicial</strong>
+</div>
+
+<div id="avisoFechado" class="aviso-fechado">
+    ⚠️ Agendamento temporariamente fechado. Volte mais tarde!
+</div>
+
+<form id="formAgendamento">
+    <div class="secao">
+        <h2>👤 Seus Dados</h2>
+        <div class="linha">
+            <div>
+                <label>Nome Completo</label>
+                <input type="text" id="nome" placeholder="Digite seu nome completo" required>
+            </div>
+            <div>
+                <label>Telefone com DDD</label>
+                <input type="tel" id="telefone" placeholder="(00) 00000-0000" required>
+            </div>
+        </div>
+    </div>
+
+    <div class="secao">
+        <h2>💅 Escolha os Serviços</h2>
+        <div class="servicos-grid" id="listaServicos">
+            <div class="servico-item" data-servico="Corte de Cabelo" data-valor="50.00">
+                <h4>Corte de Cabelo</h4>
+                <p>Corte moderno e personalizado</p>
+                <span class="preco">R$ 50,00</span>
+            </div>
+            <div class="servico-item" data-servico="Coloração / Mechas" data-valor="90.00">
+                <h4>Coloração / Mechas</h4>
+                <p>Tom desejado com produtos de qualidade</p>
+                <span class="preco">R$ 90,00</span>
+            </div>
+            <div class="servico-item" data-servico="Manicure e Pedicure" data-valor="45.00">
+                <h4>Manicure e Pedicure</h4>
+                <p>Cuidado completo com unhas</p>
+                <span class="preco">R$ 45,00</span>
+            </div>
+            <div class="servico-item" data-servico="Tratamento Capilar" data-valor="70.00">
+                <h4>Tratamento Capilar</h4>
+                <p>Hidratação, reconstrução ou alisamento</p>
+                <span class="preco">R$ 70,00</span>
+            </div>
+            <div class="servico-item" data-servico="Escova / Modelagem" data-valor="35.00">
+                <h4>Escova / Modelagem</h4>
+                <p>Penteado para qualquer ocasião</p>
+                <span class="preco">R$ 35,00</span>
+            </div>
+            <div class="servico-item" data-servico="Depilação Completa" data-valor="60.00">
+                <h4>Depilação</h4>
+                <p>Várias opções de regiões</p>
+                <span class="preco">R$ 60,00</span>
+            </div>
+        </div>
+        <div class="total-valor">Total dos Serviços: R$ 0,00</div>
+    </div>
+
+    <div class="secao">
+        <h2>📅 Data e Horário Preferido</h2>
+        <div>
+            <label>Data do Atendimento</label>
+            <input type="date" id="data" required>
+        </div>
+        <div style="margin-top:18px;">
+            <label>Horários Disponíveis</label>
+            <div class="horarios" id="listaHorarios"></div>
+            <input type="hidden" id="horario" required>
+        </div>
+    </div>
+
+    <div class="secao">
+        <button type="submit" id="btnFinalizar" class="btn-finalizar">✅ CONFIRMAR AGENDAMENTO</button>
+        <div class="aviso" id="aviso"></div>
+    </div>
+</form>
+
+<script>
+const configFirebase = {
+    apiKey: "AIzaSyAl3aKhXjAUME_gcDld3B8ru2SlUeS0o",
+    authDomain: "fluxo-tech2005.firebaseapp.com",
+    databaseURL: "https://fluxo-tech2005-default-rtdb.firebaseio.com",
+    projectId: "fluxo-tech2005",
+    storageBucket: "fluxo-tech2005.firebasestorage.app",
+    messagingSenderId: "789289943112",
+    appId: "1:789289943112:web:912d08f32b48d3c24e987d"
+};
+firebase.initializeApp(configFirebase);
+const banco = firebase.database();
+
+const ID_SALAO_ATUAL = "salao_maria";
+const SEU_WHATSAPP = '5567999998888'; // TROQUE PELO SEU NÚMERO COM DDD
+const HORARIO_INICIO = '09:00';
+const HORARIO_FIM = '19:00';
+const INTERVALO = 60;
+
+let servicosSelecionados = [];
+let horarioEscolhido = null;
+let sistemaLigado = true;
+let salaoLigado = true;
+
+function verificarStatus() {
+    banco.ref('configuracao/geral/sistemaAtivo').on('value', snapGeral => {
+        sistemaLigado = snapGeral.val() !== false;
+        banco.ref(`saloes/${ID_SALAO_ATUAL}/agendamentoAtivo`).on('value', snapSalao => {
+            salaoLigado = snapSalao.val() !== false;
+            const btn = document.getElementById('btnFinalizar');
+            const avisoFechado = document.getElementById('avisoFechado');
+            
+            if (!sistemaLigado || !salaoLigado) {
+                btn.disabled = true;
+                avisoFechado.style.display = 'block';
+            } else {
+                btn.disabled = false;
+                avisoFechado.style.display = 'none';
+            }
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    verificarStatus();
+    const hoje = new Date().toISOString().split('T')[0];
+    document.getElementById('data').min = hoje;
+
+    document.querySelectorAll('.servico-item').forEach(item => {
+        item.addEventListener('click', () => {
+            const nome = item.dataset.servico;
+            const valor = parseFloat(item.dataset.valor);
+            
+            if (item.classList.contains('selecionado')) {
+                item.classList.remove('selecionado');
+                servicosSelecionados = servicosSelecionados.filter(s => s.nome !== nome);
+            } else {
+                item.classList.add('selecionado');
+                servicosSelecionados.push({ nome, valor });
+            }
+            atualizarTotal();
+        });
+    });
+
+    document.getElementById('data').addEventListener('change', carregarHorarios);
+    document.getElementById('formAgendamento').addEventListener('submit', enviarAgendamento);
+});
+
+function atualizarTotal() {
+    const total = servicosSelecionados.reduce((soma, serv) => soma + serv.valor, 0);
+    document.querySelector('.total-valor').textContent = `Total dos Serviços: R$ ${total.toFixed(2).replace('.', ',')}`;
+}
+
+function carregarHorarios() {
+    const lista = document.getElementById('listaHorarios');
+    lista.innerHTML = '';
+    horarioEscolhido = null;
+    document.getElementById('horario').value = '';
+
+    const [hIni, mIni] = HORARIO_INICIO.split(':').map(Number);
+    const [hFim, mFim] = HORARIO_FIM.split(':').map(Number);
+    let horaAtual = hIni, minAtual = mIni;
+
+    while (horaAtual < hFim || (horaAtual === hFim && minAtual < mFim)) {
+        const horario = `${horaAtual.toString().padStart(2,'0')}:${minAtual.toString().padStart(2,'0')}`;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn-horario disponivel';
+        btn.textContent = horario;
+        btn.onclick = () => {
+            document.querySelectorAll('.btn-horario').forEach(b => b.classList.remove('selecionado'));
+            btn.classList.add('selecionado');
+            horarioEscolhido = horario;
+            document.getElementById('horario').value = horario;
+        };
+        lista.appendChild(btn);
+
+        minAtual += INTERVALO;
+        if (minAtual >= 60) {
+            horaAtual += Math.floor(minAtual / 60);
+            minAtual = minAtual % 60;
+        }
+    }
+}
+
+async function enviarAgendamento(e) {
+    e.preventDefault();
+    const aviso = document.getElementById('aviso');
+    aviso.style.display = 'none';
+
+    if (!sistemaLigado || !salaoLigado) {
+        aviso.textContent = "⚠️ Agendamento fechado no momento!";
+        aviso.className = "aviso erro";
+        aviso.style.display = "block";
+        return;
+    }
+    if (servicosSelecionados.length === 0) {
+        aviso.textContent = '⚠️ Escolha pelo menos um serviço!';
+        aviso.className = 'aviso erro';
+        aviso.style.display = 'block';
+        return;
+    }
+    if (!horarioEscolhido) {
+        aviso.textContent = '⚠️ Selecione um horário disponível!';
+        aviso.className = 'aviso erro';
+        aviso.style.display = 'block';
+        return;
+    }
+
+    const dados = {
+        nome: document.getElementById('nome').value.trim(),
+        telefone: document.getElementById('telefone').value.trim(),
+        data: new Date(document.getElementById('data').value + 'T00:00:00').toLocaleDateString('pt-BR'),
+        horario: horarioEscolhido,
+        total: servicosSelecionados.reduce((soma, s) => soma + s.valor, 0).toFixed(2).replace('.', ',')
+    };
+
+    const listaServicos = servicosSelecionados.map(s => `• ${s.nome} — R$ ${s.valor.toFixed(2).replace('.', ',')}`).join('\n');
+
+    // SALVA DIRETO NO BANCO JÁ CONFIGURADO
+    await banco.ref('agendamentos').push({
+        salaoId: ID_SALAO_ATUAL,
+        nome: dados.nome,
+        telefone: dados.telefone,
+        data: dados.data,
+        horario: dados.horario,
+        servicos: listaServicos,
+        total: dados.total,
+        concluido: false,
+        dataEnvio: new Date().toISOString()
+    });
+
+    const mensagem = `✅ NOVO AGENDAMENTO RECEBIDO!
+
+👤 Cliente: ${dados.nome}
+📞 Telefone: ${dados.telefone}
+
+💅 SERVIÇOS SOLICITADOS:
+${listaServicos}
+
+💰 VALOR TOTAL: R$ ${dados.total}
+
+📅 Data: ${dados.data}
+⏰ Horário: ${dados.horario}
+
+Aguardando confirmação!`;
+
+    const url = `https://wa.me/${SEU_WHATSAPP}?text=${encodeURIComponent(mensagem)}`;
+    window.open(url, '_blank');
+
+    aviso.textContent = '✅ Agendamento enviado com sucesso!';
+    aviso.className = 'aviso sucesso';
+    aviso.style.display = 'block';
+}
+</script>
+</body>
+</html>
